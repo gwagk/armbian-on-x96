@@ -20,3 +20,31 @@
 
 ```bash
 ssh <username>@192.168.0.x
+
+
+## บันทึกการใช้งานจริง: ติดตั้ง Brother HL-1210W เป็น Print Server (20 ธ.ค. 2569)
+
+### 1. สภาพแวดล้อมและอุปกรณ์
+* **Print Server:** กล่อง TV Box X96 (Amlogic S905X, RAM 1 GB, ROM 8 GB) บูต Armbian (Debian Trixie, kernel `6.18.66-ophub`) จาก USB Flash Drive
+* **เครือข่าย:** เชื่อมต่อสาย LAN ภายในวงแลน (`192.168.0.191`) เปิดใช้งาน **CUPS** (พอร์ต `631`) และ **Avahi** (mDNS / AirPrint / Mopria)
+* **เครื่องพิมพ์:** Brother HL-1210W (GDI/HBP ไม่มีพอร์ต LAN ในตัว) เชื่อมต่อผ่านสาย USB
+  * **Device URI:** `usb://Brother/HL-1210W%20series?serial=E74264B2N306820`
+  * **PPD / Filter ที่ใช้งาน:** `/usr/share/ppd/cupsfilters/pxlmono.ppd` (`gstopxl`)
+
+---
+
+### 2. สรุปขั้นตอนและปัญหาที่พบระหว่างติดตั้ง
+
+1. **ติดตั้งไดรเวอร์ `printer-driver-brlaser` แล้วไม่พบ PPD ตรงรุ่น**
+   * แม้จะติดตั้ง `printer-driver-brlaser (6.2.7-1)` สำเร็จ แต่คำสั่ง `lpinfo -m` ไม่พบ PPD ของ `HL-1210W` หรือ `brlaser`
+   * **วิธีแก้:** ค้นหา PPD ที่มีจริงในระบบ (`find /usr/share/ppd -type f`) และเลือกใช้ `/usr/share/ppd/cupsfilters/pxlmono.ppd` แทน
+
+2. **สร้างคิวพิมพ์และเปิดแชร์ในวงแลน**
+   ```bash
+   sudo lpadmin -p Brother_HL-1210W -E \
+     -v "usb://Brother/HL-1210W%20series?serial=E74264B2N306820" \
+     -P /usr/share/ppd/cupsfilters/pxlmono.ppd \
+     -o printer-is-shared=true \
+     -o media=A4
+
+   sudo cupsctl --remote-admin --remote-any --share-printers
